@@ -1,0 +1,8 @@
+# Gives the tests a real, empty, in-memory D1. Never deployed.
+name = "slot-booking-tests"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tests"
+database_id = "tests"

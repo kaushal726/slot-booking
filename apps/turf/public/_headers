@@ -1,0 +1,6 @@
+# The Worker sets headers for pages and the API. These files skip the Worker, so theirs are set here.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+/icons/*
+  X-Content-Type-Options: nosniff

@@ -1,0 +1,9 @@
+:root {
+  --accent: #177a45;
+  --accent-hover: #11603a;
+  --accent-soft: #e4f3ea;
+  --accent-text: #11603a;
+}
+/* On a green app, "paid" and "payment due" need to look different, so due bookings are blue here. */
+.block--due { background: #e8effd; border-color: #b0c6f4; color: #1a4cb6; }
+.badge--accent { background: #e8effd; color: #1a4cb6; }

@@ -1,0 +1,17 @@
+# Cloudflare Pages project for the turf product. Only public values belong here.
+# Secrets, set once with `npx wrangler pages secret put NAME`: PLATFORM_ADMIN_EMAILS, TURNSTILE_SECRET
+name = "turf-slots"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+# Both products use the same database. Each one only ever serves venues of its own product.
+[[d1_databases]]
+binding = "DB"
+database_name = "slot-booking"
+database_id = "d758dbe3-1782-4da9-bb76-b6583ca15090"
+migrations_dir = "../../packages/db/migrations"
+
+[vars]
+PUBLIC_URL = ""
+GOOGLE_CLIENT_ID = ""
+TURNSTILE_SITE_KEY = ""
