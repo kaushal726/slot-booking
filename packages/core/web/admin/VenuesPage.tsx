@@ -7,6 +7,7 @@ import { DAY_MS } from "../../shared/time.ts";
 import type { PlatformShop, ProductInfo } from "../../shared/types.ts";
 import { api, useAction, useApi } from "../api.ts";
 import { useAdmin } from "./context.tsx";
+import { customerUrl, LinkRow } from "./LinksPage.tsx";
 import { formatDay, StatusBadge } from "../pages.tsx";
 
 const TRIAL_DAYS = 14;
@@ -60,7 +61,9 @@ function ManageVenue({ shop, product, onClose, onDone }: { shop: PlatformShop; p
     <Sheet title={shop.name} onClose={onClose}>
       <div className="stack">
         <div className="row row--between"><span className="muted">Paid until {formatDay(shop.paidUntil)}</span><StatusBadge status={shop.status} /></div>
-        <p className="small wrap-text">{shop.ownerEmail}<br />{displayPhone(shop.phone)}<br />{product.url.replace("https://", "")}/v/{shop.slug}</p>
+        <p className="small wrap-text">{shop.ownerEmail}<br />{displayPhone(shop.phone)}</p>
+        <LinkRow label="Customer booking page" url={customerUrl(product, shop)} />
+        <LinkRow label="Owner and staff sign-in" url={product.url} />
         <a className="btn btn--whatsapp" href={whatsappLink(shop.phone, welcomeMessage(shop, product.url))} target="_blank" rel="noreferrer"><PiWhatsappLogoBold /> Send sign-in steps to owner</a>
         {can("plans.record") && <form className="stack" onSubmit={pay}>
           <p className="label">Record a plan payment</p>

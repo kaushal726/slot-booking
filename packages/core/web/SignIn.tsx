@@ -3,6 +3,7 @@ import { Button, Field, Notice } from "../../ui/src/index.tsx";
 import { api, messageOf, useAction } from "./api.ts";
 import { useConfig, type SiteIdentity } from "./context.tsx";
 import { loadScript } from "./externalScript.ts";
+import { InstallApp } from "./InstallApp.tsx";
 
 const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";
 interface GoogleId {
@@ -54,6 +55,7 @@ export function SignIn({ site, privacyPath, onSignedIn }: { site: SiteIdentity; 
           </form>
         )}
         <p className="hint">{site.signInHint}</p>
+        <InstallApp name={site.name} />
         {privacyPath && <a className="btn" href={privacyPath}>Privacy</a>}
       </div>
     </main>

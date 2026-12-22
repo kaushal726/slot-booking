@@ -7,7 +7,8 @@ import type { SubscriptionStatus } from "../shared/access.ts";
 import { displayPhone, rupees } from "../shared/format.ts";
 import type { AuditEntry, Member } from "../shared/types.ts";
 import { api, useAction, useApi } from "./api.ts";
-import { useSession, useShop, type NavItem } from "./context.tsx";
+import { useBrand, useSession, useShop, type NavItem } from "./context.tsx";
+import { InstallApp } from "./InstallApp.tsx";
 
 export const formatDay = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const formatMoment = (ms: number) => new Date(ms).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -19,6 +20,7 @@ export function StatusBadge({ status }: { status: SubscriptionStatus }) {
 }
 
 export function MorePage({ items }: { items: NavItem[] }) {
+  const { name } = useBrand();
   const { base, account } = useShop();
   const { me, signOut } = useSession();
   return (
@@ -35,6 +37,7 @@ export function MorePage({ items }: { items: NavItem[] }) {
         <div className="stack">
           <div><p className="strong">{me.user.name}</p><p className="muted small wrap-text">{me.user.email}</p></div>
           {me.shops.length > 1 && <Link className="btn" to="/venues">Switch venue</Link>}
+          <InstallApp name={name} />
           <Button onClick={() => void signOut()}><PiSignOutBold /> Sign out</Button>
         </div>
       </Card>

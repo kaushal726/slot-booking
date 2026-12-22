@@ -1,7 +1,9 @@
 {
   "name": "Turf Slots",
   "short_name": "Turf Slots",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f3f4f2",
   "theme_color": "#ffffff",
