@@ -8,8 +8,10 @@ import type { Account, Me } from "../shared/types.ts";
 import { PLAN_ENDED, useApi } from "./api.ts";
 import { BrandContext, SessionContext, ShopContext, shopValue, useBrand, useSession, useShop, type Brand, type NavItem, type WebModule } from "./context.tsx";
 import { ActivityPage, MorePage, PlanPage, StatusBadge, TeamPage } from "./pages.tsx";
+import { PrivacyPage } from "./PrivacyPage.tsx";
 import { Centered, RequireSession, WithConfig } from "./session.tsx";
 
+const PRIVACY_PATH = "/privacy";
 const CORE_NAV: NavItem[] = [
   { path: "team", label: "Team", icon: PiUsersThreeBold, permission: "members.manage" },
   { path: "activity", label: "Activity", icon: PiClockCounterClockwiseBold, permission: "audit.view" },
@@ -17,7 +19,7 @@ const CORE_NAV: NavItem[] = [
 ];
 
 function Session({ children }: { children: ReactNode }) {
-  return <RequireSession<Me> site={useBrand()}>{(me, signOut) => <SessionContext value={{ me, signOut }}>{children}</SessionContext>}</RequireSession>;
+  return <RequireSession<Me> site={useBrand()} privacyPath={PRIVACY_PATH}>{(me, signOut) => <SessionContext value={{ me, signOut }}>{children}</SessionContext>}</RequireSession>;
 }
 
 function TopBar({ title }: { title: string }) {
@@ -107,6 +109,7 @@ function App({ module }: { module: WebModule }) {
     <WithConfig>
       <Routes>
         {module.publicRoutes.map((route) => <Route key={route.path} path={route.path} element={route.element} />)}
+        <Route path={PRIVACY_PATH.slice(1)} element={<PrivacyPage />} />
         <Route element={<Session><Outlet /></Session>}>
           <Route index element={<Home />} />
           <Route element={<Plain />}>

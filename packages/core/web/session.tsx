@@ -14,7 +14,7 @@ const NoAccess = ({ onSignOut }: { onSignOut: () => Promise<void> }) => (
 );
 
 /** `Me` is whatever this site's /me returns. */
-export function RequireSession<Me>({ site, children }: { site: SiteIdentity; children: (me: Me, signOut: () => Promise<void>) => ReactNode }) {
+export function RequireSession<Me>({ site, privacyPath, children }: { site: SiteIdentity; privacyPath?: string; children: (me: Me, signOut: () => Promise<void>) => ReactNode }) {
   const [state, setState] = useState<{ me: Me | null; error: string | null; blocked?: boolean; ready: boolean }>({ me: null, error: null, ready: false });
   const load = useCallback(async () => {
     try {
@@ -37,7 +37,7 @@ export function RequireSession<Me>({ site, children }: { site: SiteIdentity; chi
   if (!state.ready) return <Centered><LoadingCard /></Centered>;
   if (state.blocked) return <Centered><NoAccess onSignOut={signOut} /></Centered>;
   if (state.error) return <Centered><ErrorCard message={state.error} onRetry={load} /></Centered>;
-  if (!state.me) return <SignIn site={site} onSignedIn={load} />;
+  if (!state.me) return <SignIn site={site} privacyPath={privacyPath} onSignedIn={load} />;
   return children(state.me, signOut);
 }
 

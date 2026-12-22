@@ -8,8 +8,8 @@ Three sites share the D1 database `slot-booking`: `badminton`, `turf` and `admin
    - `https://slots-admin-2kz.pages.dev` (`slots-admin.pages.dev` belongs to someone else, never sign in there)
 
    If a product's address changes, also update `apps/admin/products.ts`.
-2. **Google sign-in**: in Google Cloud Console, create an OAuth client of type *Web application*. Add all three addresses under *Authorised JavaScript origins*. Copy only the **Client ID** into `GOOGLE_CLIENT_ID` in each `wrangler.toml`. The client secret is not used; don't put it anywhere.
-3. **Bot check** (badminton and turf): in Cloudflare > Turnstile, add a widget for the two addresses. The site key goes in `TURNSTILE_SITE_KEY`.
+2. **Google sign-in**: done, in the Google Cloud project `slot-booking-518513`. After the first deploy, open *Branding*, set the home page to `https://badminton-slots.pages.dev` and the privacy link to `https://badminton-slots.pages.dev/privacy`, then *Audience* > *Publish app*. Until then only test users can sign in. To redo it: in Google Cloud Console, create an OAuth client of type *Web application*. Add all three addresses under *Authorised JavaScript origins*. Copy only the **Client ID** into `GOOGLE_CLIENT_ID` in each `wrangler.toml`. The client secret is not used; don't put it anywhere.
+3. **Bot check** (badminton and turf): done. The Turnstile widget `Slot Booking` covers both addresses and its site key is set as `TURNSTILE_SITE_KEY`.
 4. **Secrets.** Each command asks for the value, so it never lands in a file:
    - from `apps/badminton` and `apps/turf`: `npx wrangler pages secret put TURNSTILE_SECRET`
    - from `apps/admin`: `npx wrangler pages secret put PLATFORM_ADMIN_EMAILS` (the main admin's Gmail)

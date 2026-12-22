@@ -12,4 +12,4 @@ migrations_dir = "../../packages/db/migrations"
 
 [vars]
 PUBLIC_URL = "https://slots-admin-2kz.pages.dev"
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "377001102323-g95se0sqhhops9dook90mdabudqp1o9t.apps.googleusercontent.com"

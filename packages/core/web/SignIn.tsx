@@ -11,7 +11,7 @@ interface GoogleId {
 }
 declare global { interface Window { google?: { accounts: { id: GoogleId } } } }
 
-export function SignIn({ site, onSignedIn }: { site: SiteIdentity; onSignedIn: () => Promise<void> }) {
+export function SignIn({ site, privacyPath, onSignedIn }: { site: SiteIdentity; privacyPath?: string; onSignedIn: () => Promise<void> }) {
   const { googleClientId, devLogin } = useConfig();
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -54,6 +54,7 @@ export function SignIn({ site, onSignedIn }: { site: SiteIdentity; onSignedIn: (
           </form>
         )}
         <p className="hint">{site.signInHint}</p>
+        {privacyPath && <a className="btn" href={privacyPath}>Privacy</a>}
       </div>
     </main>
   );

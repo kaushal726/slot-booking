@@ -13,5 +13,5 @@ migrations_dir = "../../packages/db/migrations"
 
 [vars]
 PUBLIC_URL = "https://turf-slots.pages.dev"
-GOOGLE_CLIENT_ID = ""
-TURNSTILE_SITE_KEY = ""
+GOOGLE_CLIENT_ID = "377001102323-g95se0sqhhops9dook90mdabudqp1o9t.apps.googleusercontent.com"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG8VXmmEOQo6GaWp"
