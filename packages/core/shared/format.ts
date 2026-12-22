@@ -17,3 +17,6 @@ export function displayPhone(phone: string): string {
 export function whatsappLink(phone: string | null, message: string): string {
   return `https://wa.me/${phone ?? ""}?text=${encodeURIComponent(message)}`;
 }
+
+/** The readable part of a venue's link. Empty when the name has no Latin letters or digits. */
+export const toSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");

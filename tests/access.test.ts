@@ -214,7 +214,7 @@ test("addresses from one IPv6 network count as one visitor", () => {
 
 test("the admin site runs the venues of every product", async () => {
   const badminton = createApi({ product: "badminton", modules: [bookingModule] });
-  const venue = { product: "badminton", name: "Court House", slug: "court-house", phone: "9876543210", ownerEmail: "courts@owner.test", trialDays: 14 };
+  const venue = { product: "badminton", ownerEmail: "courts@owner.test", plan: { trialDays: 14 } };
   const created = await world.admin.post<{ id: string }>("/platform/shops", venue);
   expect(created.status).toBe(201);
   const base = `/shops/${created.body.id}`;
@@ -228,7 +228,7 @@ test("the admin site runs the venues of every product", async () => {
   expect((await (await world.login("courts@owner.test")).get(`${base}/account`)).status).toBe(403);
   await world.admin.post(`/platform/shops/${created.body.id}/suspend`, { suspended: true });
   expect((await owner.get(`${base}/booking/setup`)).status).toBe(402);
-  expect((await world.admin.post("/platform/shops", { ...venue, slug: "nowhere", product: "cricket" })).status).toBe(400);
+  expect((await world.admin.post("/platform/shops", { ...venue, ownerEmail: "nobody@owner.test", product: "cricket" })).status).toBe(400);
 });
 
 test("each admin role can do only its own work, and only the main admin runs the team", async () => {
@@ -250,11 +250,11 @@ test("each admin role can do only its own work, and only the main admin runs the
     expect((await helper.get("/platform/shops")).status).toBe(200);
   }
   const payment = () => ({ id: crypto.randomUUID(), months: 1, amountPaise: 49_900 });
-  const venue = { product: "turf", name: "Role Test", phone: "9876543210", ownerEmail: "roles@owner.test", trialDays: 14 };
-  expect((await viewer.post("/platform/shops", { ...venue, slug: "role-viewer" })).status).toBe(403);
+  const venue = { product: "turf", ownerEmail: "roles@owner.test", plan: { trialDays: 14 } };
+  expect((await viewer.post("/platform/shops", venue)).status).toBe(403);
   expect((await viewer.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(403);
   expect((await viewer.post(`/platform/shops/${b.id}/suspend`, { suspended: true })).status).toBe(403);
-  expect((await manager.post("/platform/shops", { ...venue, slug: "role-manager" })).status).toBe(201);
+  expect((await manager.post("/platform/shops", venue)).status).toBe(201);
   expect((await manager.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(200);
 
   // Nobody can make a main admin from the app, and changes apply to people already signed in.
@@ -264,4 +264,59 @@ test("each admin role can do only its own work, and only the main admin runs the
   expect((await manager.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(403);
   await world.admin.send("DELETE", `${TEAM}/${managerId}`);
   expect((await manager.get("/platform/shops")).status).toBe(403);
+});
+
+test("an account needs only a Gmail and a plan, and the owner sets up the venue once", async () => {
+  const LIST = "/public/booking/venues";
+  const names = async () => ((await world.client().get(LIST)).body as { name: string }[]).map((venue) => venue.name);
+  const create = (ownerEmail: string, plan: object) => world.admin.post<{ id: string }>("/platform/shops", { product: "turf", ownerEmail, plan });
+  const { body: { id }, status } = await create("New.Owner@owner.test", { months: 3, amountPaise: 149_700 });
+  expect(status).toBe(201);
+  const paid = await world.db.prepare("SELECT amount_paise, months FROM subscription_payments WHERE shop_id = ?1").bind(id).all();
+  expect(paid.results).toEqual([{ amount_paise: 149_700, months: 3 }]);
+
+  const owner = await world.login("new.owner@owner.test");
+  const account = async () => (await owner.get(`/shops/${id}/account`)).body;
+  expect((await owner.get("/me")).body.shops).toHaveLength(1);
+  expect((await account()).status).toBe("active");
+  expect((await account()).paidUntil - Date.now()).toBeGreaterThan(85 * 86_400_000);
+
+  // Hidden from customers until the owner has filled in the details.
+  expect(await names()).not.toContain("");
+  expect((await world.client().get(`${LIST}/${id}`)).status).toBe(404);
+  const save = (name: string) => owner.send("PUT", `/shops/${id}/profile`, { name, phone: "9876543211", address: "Sector 9", about: "" });
+  expect((await save("Alpha!")).status).toBe(200);
+  const { slug } = (await account()).shop;
+  expect(slug, "alpha is taken, so it gets an ending").toMatch(/^alpha-[0-9a-f]{4}$/);
+  expect((await world.client().get(`${LIST}/${slug}`)).body.name).toBe("Alpha!");
+  await save("Renamed Arena");
+  expect((await account()).shop.slug, "a shared link never changes").toBe(slug);
+  expect(await names()).toContain("Renamed Arena");
+  const [listed] = ((await world.client().get(LIST)).body as object[]);
+  expect(Object.keys(listed!).sort(), "nothing private in the public list").toEqual(["address", "name", "slug"]);
+  await world.admin.post(`/platform/shops/${id}/suspend`, { suspended: true });
+  expect(await names()).not.toContain("Renamed Arena");
+
+  // A name with no Latin letters still gets a working link.
+  const hindi = (await create("hindi@owner.test", { trialDays: 14 })).body.id;
+  const hindiOwner = await world.login("hindi@owner.test");
+  await hindiOwner.send("PUT", `/shops/${hindi}/profile`, { name: "खेल मैदान", phone: "9876543212", address: "", about: "" });
+  expect((await hindiOwner.get(`/shops/${hindi}/account`)).body.shop.slug).toBe("venue");
+
+  for (const plan of [{}, { months: 0, amountPaise: 0 }, { months: 1 }, { trialDays: 14, months: 1, amountPaise: 0 }]) expect((await create("bad@owner.test", plan)).status).toBe(400);
+});
+
+test("one Gmail works for only one account, in every product and role", async () => {
+  const create = (product: string, ownerEmail: string) => world.admin.post("/platform/shops", { product, ownerEmail, plan: { trialDays: 14 } });
+  expect((await create("turf", "single@owner.test")).status).toBe(201);
+  for (const [product, email] of [["turf", "single@owner.test"], ["badminton", "SINGLE@owner.test"], ["badminton", "staff@alpha.test"]] as const) {
+    const again = await create(product, email);
+    expect([again.status, again.body.code]).toEqual([409, "duplicate"]);
+  }
+  expect((await a.owner.post(`${a.base}/members`, { email: "single@owner.test" })).status, "as staff elsewhere").toBe(409);
+  // A refused account leaves nothing behind.
+  const left = await world.db.prepare("SELECT COUNT(*) AS total FROM shops s WHERE NOT EXISTS (SELECT 1 FROM shop_members m WHERE m.shop_id = s.id)").first<{ total: number }>();
+  expect(left?.total).toBe(0);
+  const race = await Promise.all([create("turf", "race@owner.test"), create("badminton", "race@owner.test")]);
+  expect(race.map((reply) => reply.status).sort()).toEqual([201, 409]);
 });

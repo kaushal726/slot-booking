@@ -8,6 +8,7 @@ import { RequestCount, RequestsPage } from "./RequestsPage.tsx";
 import { RequestStatusPage } from "./RequestStatusPage.tsx";
 import { SetupPage } from "./SetupPage.tsx";
 import { SharePage } from "./SharePage.tsx";
+import { VenueListPage } from "./VenueListPage.tsx";
 import { VenuePage } from "./VenuePage.tsx";
 
 export const bookingWeb: WebModule = {
@@ -21,6 +22,7 @@ export const bookingWeb: WebModule = {
     { path: "reports", label: "Reports", icon: PiChartBarBold, permission: "reports.view" },
     { path: "setup", label: "Venue setup", icon: PiGearSixBold, permission: "setup.manage" },
   ],
+  setUpPath: "setup",
   routes: [
     { path: "calendar", permission: "bookings.view", element: <CalendarPage /> },
     { path: "requests", permission: "bookings.view", element: <RequestsPage /> },
@@ -31,6 +33,7 @@ export const bookingWeb: WebModule = {
     { path: "setup", permission: "setup.manage", element: <SetupPage /> },
   ],
   publicRoutes: [
+    { path: "book", element: <VenueListPage /> },
     { path: "v/:slug", element: <VenuePage /> },
     { path: "r/:token", element: <RequestStatusPage /> },
   ],

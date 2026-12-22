@@ -14,7 +14,7 @@ Three sites share the D1 database `slot-booking`: `badminton`, `turf` and `admin
    - from `apps/badminton` and `apps/turf`: `npx wrangler pages secret put TURNSTILE_SECRET`
    - from `apps/admin`: `npx wrangler pages secret put PLATFORM_ADMIN_EMAILS` (the main admin's Gmail)
 5. Merge to `main`, then from the repo root: `npm run db:remote`, then `npm run deploy:badminton`, `npm run deploy:turf` and `npm run deploy:admin`. A deploy refuses if a step above is missing or a check fails.
-6. Sign in on the admin site. Tap **New venue**, pick the type, then send the owner their sign-in steps on WhatsApp. Add helpers under **Team**.
+6. Sign in on the admin site. Tap **New account**, enter the merchant's Gmail, pick a plan, then send them the sign-in steps on WhatsApp. They add the venue name, prices and timings themselves. Add helpers under **Team**.
 
 When a later change adds a migration, run `npm run db:remote` before deploying.
 

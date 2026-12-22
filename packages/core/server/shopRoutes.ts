@@ -1,14 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { subscriptionStatus } from "../shared/access.ts";
-import { normalisePhone } from "../shared/format.ts";
+import { needsSetUp, subscriptionStatus } from "../shared/access.ts";
+import { normalisePhone, toSlug } from "../shared/format.ts";
 import { localDate } from "../shared/time.ts";
 import type { Account, Customer, Member } from "../shared/types.ts";
 import { auditStatement, recentAudit } from "./audit.ts";
 import { toCsv, type CsvRow } from "./csv.ts";
 import type { AppEnv } from "./env.ts";
 import { allow } from "./guards.ts";
-import { ApiError, badInput, notFound, readBody, readQuery } from "./http.ts";
+import { badInput, gmailTaken, notFound, readBody, readQuery } from "./http.ts";
 import { newId } from "./ids.ts";
 import type { ServerModule } from "./module.ts";
 import type { TenantDb } from "./tenantDb.ts";
@@ -63,10 +63,25 @@ const profileSchema = z.strictObject({
   about: z.string().trim().max(300),
 });
 
+/** Gives a new venue its readable link. Once shared it never changes, so this runs only at first set-up. */
+async function claimSlug(tenant: TenantDb, name: string): Promise<void> {
+  const base = toSlug(name) || "venue";
+  for (const slug of [base, `${base}-${newId().slice(0, 4)}`, `${base}-${newId().slice(0, 8)}`]) {
+    try {
+      await tenant.sql("UPDATE shops SET slug = ?2 WHERE phone = '' AND id = (SELECT shop_id FROM subscriptions WHERE shop_id = ?1)", slug).run();
+      return;
+    } catch (error) {
+      if (!String(error).includes("UNIQUE constraint failed")) throw error;
+    }
+  }
+  throw new Error("No free link name");
+}
+
 export const shopRoutes = new Hono<AppEnv>()
   .put("/profile", allow("setup.manage"), async (c) => {
     const input = await readBody(c, profileSchema);
     const tenant = c.get("tenant");
+    if (needsSetUp(c.get("shop"))) await claimSlug(tenant, input.name);
     await tenant.batch([
       // `shop_id` here is the subscription's: shops itself is keyed by id.
       tenant.sql("UPDATE shops SET name = ?2, phone = ?3, address = ?4, about = ?5 WHERE id = (SELECT shop_id FROM subscriptions WHERE shop_id = ?1)", input.name, input.phone, input.address, input.about),
@@ -85,10 +100,13 @@ export const shopRoutes = new Hono<AppEnv>()
     const count = await tenant.first<{ total: number }>("SELECT COUNT(*) AS total FROM shop_members WHERE shop_id = ?1");
     if ((count?.total ?? 0) >= MAX_MEMBERS) throw badInput("The team is full. Remove someone first.");
     // Links straight away if this person has signed in before.
-    const result = await tenant.sql(
-      `INSERT INTO shop_members (shop_id, id, email, user_id, role, created_at) VALUES (?1, ?2, ?3, (SELECT id FROM users WHERE email = ?3 ORDER BY last_login_at DESC LIMIT 1), 'staff', ?4)
-       ON CONFLICT (shop_id, email) DO NOTHING`, newId(), email, Date.now()).run();
-    if (result.meta.changes === 0) throw new ApiError(409, "This person is already in the team.", "duplicate");
+    try {
+      await tenant.sql(
+        "INSERT INTO shop_members (shop_id, id, email, user_id, role, created_at) VALUES (?1, ?2, ?3, (SELECT id FROM users WHERE email = ?3 ORDER BY last_login_at DESC LIMIT 1), 'staff', ?4)",
+        newId(), email, Date.now()).run();
+    } catch (error) {
+      throw gmailTaken(error);
+    }
     await auditStatement(tenant, c.get("user").id, "Added staff", email).run();
     return c.json({ ok: true }, 201);
   })

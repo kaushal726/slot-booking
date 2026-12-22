@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { AppEnv } from "../../../packages/core/server/env.ts";
 import { ApiError, badInput, notFound, readBody, readQuery } from "../../../packages/core/server/http.ts";
 import { newId, randomToken, sha256Hex } from "../../../packages/core/server/ids.ts";
-import { openShopBySlug } from "../../../packages/core/server/publicShop.ts";
+import { listOpenShops, openShopBySlug } from "../../../packages/core/server/publicShop.ts";
 import { limitByIp, limitPublicReads } from "../../../packages/core/server/rateLimit.ts";
 import { phoneField } from "../../../packages/core/server/shopRoutes.ts";
 import { verifyHuman } from "../../../packages/core/server/turnstile.ts";
@@ -39,6 +39,7 @@ export const publicBookingRoutes = (product: string) => {
     await next();
   });
   return routes
+    .get("/venues", async (c) => c.json(await listOpenShops(c.env.DB, product, "booking")))
     .get("/venues/:slug", async (c) => {
       const { shop, tenant } = await open(c.env.DB, c.req.param("slug"));
       const setup = await loadSetup(tenant);

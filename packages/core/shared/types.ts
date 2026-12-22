@@ -4,6 +4,9 @@ import type { Role, SubscriptionStatus } from "./access.ts";
 export type PaymentMethod = "cash" | "upi" | "card";
 export type PaymentKind = "payment" | "refund" | "reversal";
 
+/** A venue as the public list shows it. */
+export interface VenueListing { name: string; slug: string; address: string }
+
 export interface PaymentEntry {
   id: string;
   kind: PaymentKind;

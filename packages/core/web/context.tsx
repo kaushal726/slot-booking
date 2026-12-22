@@ -26,6 +26,8 @@ export interface WebModule {
   tabs: NavItem[];
   /** Listed under More on phones and in the sidebar on desktop. */
   more: NavItem[];
+  /** Where a new owner goes after naming the venue. */
+  setUpPath: string;
   routes: WebRoute[];
   publicRoutes: { path: string; element: ReactNode }[];
 }

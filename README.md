@@ -16,8 +16,8 @@ npm run dev          # all three sites
 npm run seed:local   # demo data, in another terminal while they run
 ```
 
-Local test sign-ins: `owner@demo.test` and `staff@demo.test` on a product site, `admin@demo.test` on the admin site. They work only on localhost.
-Demo player links: http://localhost:5301/v/smash-arena and http://localhost:5302/v/green-park
+Local test sign-ins: `badminton@demo.test` or `turf@demo.test` (owner) and `badminton-staff@demo.test` or `turf-staff@demo.test` on that product's site, `admin@demo.test` on the admin site. They work only on localhost.
+Demo player links: http://localhost:5301/v/smash-arena and http://localhost:5302/v/green-park-turf (all venues: /book)
 
 `npm run check` runs lint, types, tests and all builds.
 

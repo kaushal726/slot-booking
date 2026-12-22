@@ -3,12 +3,13 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useParams } from "react-router";
 import { PiClockCounterClockwiseBold, PiCreditCardBold, PiDotsThreeCircleBold, PiSignOutBold, PiStorefrontDuotone, PiUsersThreeBold } from "react-icons/pi";
 import { Button, Card, EmptyState, ErrorCard, LoadingCard, PageTitle, ToastProvider } from "../../ui/src/index.tsx";
-import { isUsable, type Permission } from "../shared/access.ts";
+import { isUsable, needsSetUp, type Permission } from "../shared/access.ts";
 import type { Account, Me } from "../shared/types.ts";
 import { PLAN_ENDED, useApi } from "./api.ts";
 import { BrandContext, SessionContext, ShopContext, shopValue, useBrand, useSession, useShop, type Brand, type NavItem, type WebModule } from "./context.tsx";
 import { ActivityPage, MorePage, PlanPage, StatusBadge, TeamPage } from "./pages.tsx";
 import { PrivacyPage } from "./PrivacyPage.tsx";
+import { SetUpVenue } from "./SetUpVenue.tsx";
 import { Centered, RequireSession, WithConfig } from "./session.tsx";
 
 const PRIVACY_PATH = "/privacy";
@@ -75,13 +76,14 @@ function ShopShell({ module }: { module: WebModule }) {
   if (!account.data) return <Centered>{account.error ? <ErrorCard message={account.error} onRetry={reload} /> : <LoadingCard />}</Centered>;
   const value = shopValue(account.data, reload);
   const open = isUsable(account.data.status);
+  const settingUp = open && needsSetUp(account.data.shop);
   const visible = (items: NavItem[]) => items.filter((item) => value.allowed(item.permission));
   return (
     <ShopContext value={value}>
       <div className="shell">
-        <TopBar title={account.data.shop.name} />
-        <main className="shell__main">{open ? <Outlet /> : <PlanPage />}</main>
-        {open && (
+        <TopBar title={account.data.shop.name || "New venue"} />
+        <main className="shell__main">{settingUp ? <SetUpVenue next={`${value.base}/${module.setUpPath}`} /> : open ? <Outlet /> : <PlanPage />}</main>
+        {open && !settingUp && (
           <nav className="tabs" aria-label="Main">
             {visible(module.tabs).map((item) => <NavTab key={item.path} item={item} />)}
             {visible([...module.more, ...CORE_NAV]).map((item) => <NavTab key={item.path} item={item} className="tab--wide" />)}

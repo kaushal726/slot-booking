@@ -20,4 +20,7 @@ export function subscriptionStatus(paidUntil: number, suspendedAt: number | null
   return now < paidUntil + GRACE_DAYS * DAY_MS ? "grace" : "expired";
 }
 
+/** The admin adds only a Gmail and a plan. The venue exists for players once its owner has filled in its details. */
+export const needsSetUp = (shop: { phone: string }) => shop.phone === "";
+
 export const isUsable = (status: SubscriptionStatus) => status === "active" || status === "grace";

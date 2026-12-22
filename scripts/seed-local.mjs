@@ -10,7 +10,7 @@ const VENUES = {
     name: "Smash Arena", slug: "smash-arena", rate: 40_000, courts: ["Court 1", "Court 2", "Court 3"].map((name) => ({ name, ratePaise: 40_000, halves: null })), peak: 60_000,
   },
   turf: {
-    name: "Green Park Turf", slug: "green-park", rate: 160_000, courts: [{ name: "Main turf", ratePaise: 160_000, halves: { names: ["Half A", "Half B"], ratePaise: 90_000 } }], peak: 220_000,
+    name: "Green Park Turf", slug: "green-park-turf", rate: 160_000, courts: [{ name: "Main turf", ratePaise: 160_000, halves: { names: ["Half A", "Half B"], ratePaise: 90_000 } }], peak: 220_000,
   },
 };
 const PEOPLE = [["Aarav Mehta", "9812300001"], ["Priya Nair", "9812300002"], ["Rohan Gupta", "9812300003"], ["Sneha Iyer", "9812300004"], ["Kabir Singh", "9812300005"], ["Office League FC", "9812300006"]];
@@ -31,14 +31,14 @@ async function seed(product) {
   };
   const admin = await session("admin@demo.test", `http://localhost:${APPS.admin.port}`);
   if ((await admin("GET", "/platform/shops")).some((shop) => shop.product === product && shop.slug === venue.slug)) return console.log(`${product}: already filled`);
-  const { id } = await admin("POST", "/platform/shops", { product, name: venue.name, slug: venue.slug, phone: "9876543210", ownerEmail: "owner@demo.test", trialDays: 30 });
-  const owner = await session("owner@demo.test", origin);
+  const { id } = await admin("POST", "/platform/shops", { product, ownerEmail: `${product}@demo.test`, plan: { trialDays: 30 } });
+  const owner = await session(`${product}@demo.test`, origin);
   const shop = `/shops/${id}`;
   await owner("PUT", `${shop}/profile`, { name: venue.name, phone: "9876543210", address: "Sector 21, near the metro station", about: "Free parking. Please bring non-marking shoes." });
   for (const court of venue.courts) await owner("POST", `${shop}/booking/resources`, court);
   await owner("PUT", `${shop}/booking/settings`, { slotMinutes: 60, holdMinutes: 15, daysAhead: 14, publicEnabled: true, hours: Array.from({ length: 7 }, () => ({ open: minutes(6), close: minutes(25), closed: false })) });
   await owner("PUT", `${shop}/booking/price-rules`, { rules: [{ label: "Evening peak", resourceId: null, weekdays: [0, 1, 2, 3, 4, 5, 6], start: minutes(18), end: minutes(22), ratePaise: venue.peak }] });
-  await owner("POST", `${shop}/members`, { email: "staff@demo.test" });
+  await owner("POST", `${shop}/members`, { email: `${product}-staff@demo.test` });
   const { resources } = await owner("GET", `${shop}/booking/setup`);
   const slots = [[0, 0, 7, 1], [0, 1, 8, 1], [0, 2, 9, 2], [0, 0, 18, 1], [0, 1, 19, 1.5], [0, 2, 20, 1], [0, 0, 21, 2], [1, 0, 7, 1], [1, 1, 18, 2], [1, 2, 19, 1], [-1, 0, 18, 2], [-1, 1, 20, 1]];
   for (const [index, [day, place, start, hours]] of slots.entries()) {
@@ -54,4 +54,4 @@ async function seed(product) {
 }
 
 for (const product of Object.keys(VENUES)) await seed(product).catch((error) => { console.error(error.message); process.exitCode = 1; });
-console.log(`Test sign-ins: owner@demo.test and staff@demo.test on a product site, admin@demo.test on http://localhost:${APPS.admin.port}`);
+console.log(`Test sign-ins: badminton@demo.test or turf@demo.test (owner), badminton-staff@demo.test or turf-staff@demo.test, admin@demo.test on http://localhost:${APPS.admin.port}`);

@@ -12,5 +12,8 @@
 - **A late confirm is allowed** if the slot is still free, because owners often answer after the hold ends.
 - **A visitor becomes a customer only when confirmed**, so strangers can't fill or rename the customer list.
 - **No-show** keeps money already paid and owes nothing more.
+- **An account is a Gmail and a plan.** The merchant fills in the venue at first sign-in, which also fixes its link. Until then the venue is hidden from customers.
+- **One Gmail, one account**, across both products, for owners and staff. A unique index enforces it, so two people adding the same Gmail at once can't both succeed.
+- **One customer link per product** (`/book`) lists every open venue. Each venue also keeps its own link, which doesn't show other venues.
 - **WhatsApp uses links only.** The app never claims a message was sent, because it can't know.
 - **Not built yet:** online payments, automatic WhatsApp messages, offline use, tournaments, self sign-up for venues.

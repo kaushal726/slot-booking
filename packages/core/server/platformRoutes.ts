@@ -7,10 +7,9 @@ import type { PlatformShop, ProductInfo } from "../shared/types.ts";
 import { allowAdmin } from "./adminAccess.ts";
 import { audit, auditStatement } from "./audit.ts";
 import type { AppEnv } from "./env.ts";
-import { ApiError, MESSAGES, notFound, readBody, stale } from "./http.ts";
+import { ApiError, gmailTaken, MESSAGES, notFound, readBody, stale } from "./http.ts";
 import { newId } from "./ids.ts";
 import type { ServerModule } from "./module.ts";
-import { phoneField } from "./shopRoutes.ts";
 import { TenantDb } from "./tenantDb.ts";
 
 const DEFAULT_PLAN = "standard";
@@ -18,11 +17,9 @@ const MAX_SHOPS_LISTED = 500;
 
 const createSchema = z.strictObject({
   product: z.string().max(40),
-  name: z.string().trim().min(2).max(60),
-  slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).min(3).max(40),
-  phone: phoneField,
   ownerEmail: z.string().trim().toLowerCase().pipe(z.email().max(120)),
-  trialDays: z.int().min(0).max(90),
+  /** A free trial, or months already paid for. */
+  plan: z.union([z.strictObject({ trialDays: z.int().min(1).max(90) }), z.strictObject({ months: z.int().min(1).max(24), amountPaise: z.int().min(0).max(100_000_000) })]),
 });
 const paymentSchema = z.strictObject({ id: z.uuid(), months: z.int().min(1).max(24), amountPaise: z.int().min(0).max(100_000_000), note: z.string().trim().max(200).default("") });
 
@@ -52,17 +49,21 @@ export function platformRoutes(products: ProductInfo[], modules: ServerModule[])
       const now = Date.now();
       const id = newId();
       const tenant = new TenantDb(db, id);
+      const { plan } = input;
+      const paidUntil = "months" in plan ? addMonths(now, plan.months) : now + plan.trialDays * DAY_MS;
       try {
         await db.batch([
-          db.prepare("INSERT INTO shops (id, product, slug, name, phone, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)").bind(id, input.product, input.slug, input.name, input.phone, now),
-          tenant.sql("INSERT INTO subscriptions (shop_id, plan_id, paid_until) VALUES (?1, ?2, ?3)", DEFAULT_PLAN, now + input.trialDays * DAY_MS),
+          // The owner fills in the name and phone at first sign-in. Until then the id holds the link's place.
+          db.prepare("INSERT INTO shops (id, product, slug, name, phone, created_at) VALUES (?1, ?2, ?1, '', '', ?3)").bind(id, input.product, now),
+          tenant.sql("INSERT INTO subscriptions (shop_id, plan_id, paid_until) VALUES (?1, ?2, ?3)", DEFAULT_PLAN, paidUntil),
+          ...("months" in plan ? [tenant.sql("INSERT INTO subscription_payments (shop_id, id, amount_paise, months, paid_until, created_by, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            newId(), plan.amountPaise, plan.months, paidUntil, c.get("user").id, now)] : []),
           tenant.sql("INSERT INTO shop_members (shop_id, id, email, user_id, role, created_at) VALUES (?1, ?2, ?3, (SELECT id FROM users WHERE email = ?3 ORDER BY last_login_at DESC LIMIT 1), 'owner', ?4)", newId(), input.ownerEmail, now),
           ...modules.flatMap((module) => module.setUpShop?.(tenant) ?? []),
           auditStatement(tenant, c.get("user").id, "Created venue"),
         ]);
       } catch (error) {
-        if (String(error).includes("UNIQUE constraint failed: shops")) throw new ApiError(409, "This link name is already taken.", "duplicate", "slug");
-        throw error;
+        throw gmailTaken(error);
       }
       return c.json({ id }, 201);
     })

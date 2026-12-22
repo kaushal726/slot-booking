@@ -30,6 +30,9 @@ export const MESSAGES = {
 export const badInput = (message: string = MESSAGES.badInput, field?: string) => new ApiError(400, message, "bad_input", field);
 export const notFound = () => new ApiError(404, MESSAGES.notFound, "not_found");
 export const forbidden = () => new ApiError(403, MESSAGES.forbidden, "forbidden");
+/** One Gmail, one account. The database enforces it; this turns its refusal into an answer, and passes anything else on. */
+export const gmailTaken = (error: unknown) =>
+  String(error).includes("UNIQUE constraint failed: shop_members") ? new ApiError(409, "This Gmail is already used in an account. Use another one.", "duplicate", "ownerEmail") : error;
 export const stale = () => new ApiError(409, MESSAGES.stale, "stale");
 
 function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {

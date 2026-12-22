@@ -75,10 +75,12 @@ export async function startWorld(product = "turf", overrides: Partial<Env> = {})
 
   /** A venue with a turf that splits in two, open 6 AM to 2 AM. */
   const makeShop = async (slug: string, ownerEmail = `${slug}@owner.test`) => {
-    const created = await admin.post<{ id: string }>("/platform/shops", { product, name: `Venue ${slug}`, slug, phone: "9876543210", ownerEmail, trialDays: 30 });
+    const created = await admin.post<{ id: string }>("/platform/shops", { product, ownerEmail, plan: { trialDays: 30 } });
     if (created.status !== 201) throw new Error(JSON.stringify(created.body));
     const owner = await login(ownerEmail);
     const base = `/shops/${created.body.id}`;
+    // The link name comes from the venue name, so the name is the slug here.
+    await owner.send("PUT", `${base}/profile`, { name: slug, phone: "9876543210", address: "", about: "" });
     await owner.post(`${base}/booking/resources`, { name: "Full", ratePaise: 200_000, halves: { names: ["Half A", "Half B"], ratePaise: 120_000 } });
     await owner.send("PUT", `${base}/booking/settings`, { slotMinutes: 60, holdMinutes: 15, daysAhead: 14, publicEnabled: true, hours: Array.from({ length: 7 }, () => ({ open: at(6), close: at(26), closed: false })) });
     const { body: setup } = await owner.get<Setup>(`${base}/booking/setup`);
