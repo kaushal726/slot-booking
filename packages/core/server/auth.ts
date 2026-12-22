@@ -6,7 +6,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { z } from "zod";
 import type { AuthConfig } from "../shared/types.ts";
-import type { AppEnv, Env, SessionUser } from "./env.ts";
+import type { AppEnv, SessionUser } from "./env.ts";
 import { ApiError, MESSAGES, notFound, readBody } from "./http.ts";
 import { newId, randomToken, sha256Hex } from "./ids.ts";
 import { clearExpired, limitByIp } from "./rateLimit.ts";
@@ -62,10 +62,6 @@ export async function readSession(c: Context<AppEnv>): Promise<SessionUser | nul
   if (!token) return null;
   return c.env.DB.prepare("SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ?1 AND s.expires_at > ?2")
     .bind(await sha256Hex(token), Date.now()).first<SessionUser>();
-}
-
-export function isPlatformAdmin(env: Env, email: string): boolean {
-  return (env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean).includes(email);
 }
 
 export const authRoutes = new Hono<AppEnv>()

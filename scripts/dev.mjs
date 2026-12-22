@@ -1,14 +1,12 @@
-// Runs one product on this computer: the API on the real build, and the web app with live reload in front of it.
+// Runs all the sites on this computer, with live reload, on one shared local database.
 import { execFileSync, spawn } from "node:child_process";
-import { APPS, appDir, localState, ROOT } from "./apps.mjs";
+import { APPS, appDir, ROOT } from "./apps.mjs";
 
-const name = process.argv[2];
-const dir = appDir(name);
-execFileSync("node", [`${ROOT}scripts/build.mjs`, name], { stdio: "inherit" });
-execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--local", "--persist-to", localState(name)], { cwd: dir, stdio: "ignore", env: { ...process.env, CI: "1" } });
+const local = ["--config", `${ROOT}scripts/local/wrangler.toml`, "--persist-to", `${ROOT}.wrangler/local`];
+execFileSync("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--local", ...local], { cwd: ROOT, stdio: "ignore", env: { ...process.env, CI: "1" } });
 const children = [
-  spawn("npx", ["wrangler", "pages", "dev", "dist", "--port", String(APPS[name].apiPort), "--persist-to", localState(name)], { cwd: dir, stdio: "inherit" }),
-  spawn("npx", ["vite"], { cwd: dir, stdio: "inherit" }),
+  spawn("npx", ["wrangler", "dev", "--port", "8800", ...local], { cwd: ROOT, stdio: ["ignore", "inherit", "inherit"] }),
+  ...Object.keys(APPS).map((name) => spawn("npx", ["vite"], { cwd: appDir(name), stdio: ["ignore", "inherit", "inherit"] })),
 ];
 const stop = () => { for (const child of children) child.kill(); };
 for (const child of children) child.on("exit", stop);

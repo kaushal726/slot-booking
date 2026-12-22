@@ -1,0 +1,14 @@
+# This computer only. Test sign-in works only on localhost and only for emails ending in .test
+name = "slot-booking-local"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "slot-booking"
+database_id = "local"
+migrations_dir = "../../packages/db/migrations"
+
+[vars]
+DEV_AUTH = "1"
+PLATFORM_ADMIN_EMAILS = "admin@demo.test"

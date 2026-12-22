@@ -1,5 +1,5 @@
 # Cloudflare Pages project for the badminton product. Only public values belong here.
-# Secrets, set once with `npx wrangler pages secret put NAME`: PLATFORM_ADMIN_EMAILS, TURNSTILE_SECRET
+# Secrets, set once with `npx wrangler pages secret put NAME`: TURNSTILE_SECRET
 name = "badminton-slots"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-12-01"
@@ -12,6 +12,6 @@ database_id = "d758dbe3-1782-4da9-bb76-b6583ca15090"
 migrations_dir = "../../packages/db/migrations"
 
 [vars]
-PUBLIC_URL = ""
+PUBLIC_URL = "https://badminton-slots.pages.dev"
 GOOGLE_CLIENT_ID = ""
 TURNSTILE_SITE_KEY = ""

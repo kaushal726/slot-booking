@@ -23,9 +23,9 @@ beforeAll(async () => {
 afterAll(() => world.stop());
 
 /** Every real endpoint registered in the app, so a route added later is covered without editing this test. */
-function endpoints() {
+function endpoints(api: { routes: { method: string; path: string }[] } = world.api) {
   const seen = new Map<string, { method: string; path: string }>();
-  for (const route of world.api.routes) if (route.method !== "ALL") seen.set(`${route.method} ${route.path}`, { method: route.method, path: route.path });
+  for (const route of api.routes) if (route.method !== "ALL") seen.set(`${route.method} ${route.path}`, { method: route.method, path: route.path });
   return [...seen.values()];
 }
 const fill = (path: string, shopId: string) => path.replace(/^\/api/, "").replace(":shopId", shopId).replace(":what", "customers").replace(/:\w+/g, UUID);
@@ -36,8 +36,7 @@ test("the route list is the real one", () => {
 });
 
 test("every route outside the public list refuses a visitor", async () => {
-  const visitor = world.client();
-  for (const { method, path } of endpoints()) {
+  for (const [api, visitor] of [[world.api, world.client()], [world.adminApi, world.client("", "10.0.0.2", world.adminApi)]] as const) for (const { method, path } of endpoints(api)) {
     if (PUBLIC.some((pattern) => pattern.test(path))) continue;
     expect((await visitor.send(method, fill(path, a.id))).status, `${method} ${path}`).toBe(401);
   }
@@ -79,9 +78,13 @@ test("staff can't use owner-only routes", async () => {
   expect((await staff.post(`${p}/booking/bookings/${booking.body.id}/payments`, { id: crypto.randomUUID(), kind: "refund", amountPaise: 100, method: "cash" })).status).toBe(403);
 });
 
-test("only platform admins reach the platform", async () => {
-  for (const { method, path } of endpoints().filter((route) => route.path.startsWith("/api/platform"))) expect((await a.owner.send(method, fill(path, a.id))).status, path).toBe(403);
-  expect((await world.admin.get(`${a.base}/booking/setup`)).status).toBe(403);
+test("product sites have no admin routes, and the admin site refuses venue owners", async () => {
+  expect(endpoints().filter((route) => route.path.includes("platform"))).toEqual([]);
+  const owner = await world.login("alpha@owner.test", world.adminApi);
+  const adminRoutes = endpoints(world.adminApi).filter((route) => !route.path.startsWith("/api/auth"));
+  expect(adminRoutes.length).toBeGreaterThan(8);
+  for (const { method, path } of adminRoutes) expect((await owner.send(method, fill(path, a.id))).status, `${method} ${path}`).toBe(403);
+  expect((await (await world.login("admin@slot.test")).get(`${a.base}/booking/setup`)).status).toBe(403);
 });
 
 test("removing someone locks them out at once", async () => {
@@ -184,7 +187,7 @@ test("exports can't carry spreadsheet formulas", async () => {
 });
 
 test("pages carry the security headers and other hosts are redirected", async () => {
-  const worker = createWorker({ product: "turf", modules: [bookingModule] });
+  const worker = createWorker(createApi({ product: "turf", modules: [bookingModule] }));
   const env = { ...world.env, PUBLIC_URL: "https://slots.example", ASSETS: { fetch: async () => new Response("<html>") } } as never;
   const run = (url: string) => worker.fetch!(new Request(url) as never, env, {} as never);
   const page = await run("https://slots.example/");
@@ -207,4 +210,58 @@ test("addresses from one IPv6 network count as one visitor", () => {
   expect(networkOf("2405:201::1")).toBe("2405:201:0:0");
   expect(networkOf("2405:201:a:b::1")).not.toBe(networkOf("2405:201:a:c::1"));
   expect(networkOf("49.36.1.2")).toBe("49.36.1.2");
+});
+
+test("the admin site runs the venues of every product", async () => {
+  const badminton = createApi({ product: "badminton", modules: [bookingModule] });
+  const venue = { product: "badminton", name: "Court House", slug: "court-house", phone: "9876543210", ownerEmail: "courts@owner.test", trialDays: 14 };
+  const created = await world.admin.post<{ id: string }>("/platform/shops", venue);
+  expect(created.status).toBe(201);
+  const base = `/shops/${created.body.id}`;
+  const listed = (await world.admin.get("/platform/shops")).body as { id: string; product: string }[];
+  expect(listed.find((shop) => shop.id === created.body.id)?.product).toBe("badminton");
+  expect(listed.find((shop) => shop.id === a.id)?.product).toBe("turf");
+
+  // The owner gets in only on their own product's site.
+  const owner = await world.login("courts@owner.test", badminton);
+  expect((await owner.get(`${base}/booking/setup`)).status).toBe(200);
+  expect((await (await world.login("courts@owner.test")).get(`${base}/account`)).status).toBe(403);
+  await world.admin.post(`/platform/shops/${created.body.id}/suspend`, { suspended: true });
+  expect((await owner.get(`${base}/booking/setup`)).status).toBe(402);
+  expect((await world.admin.post("/platform/shops", { ...venue, slug: "nowhere", product: "cricket" })).status).toBe(400);
+});
+
+test("each admin role can do only its own work, and only the main admin runs the team", async () => {
+  const TEAM = "/platform/team";
+  const manager = await world.login("manager@slot.test", world.adminApi);
+  expect((await manager.get("/me")).status, "before being added").toBe(403);
+  expect((await world.admin.post(TEAM, { email: "Manager@slot.test", role: "manager" })).status).toBe(201);
+  await world.admin.post(TEAM, { email: "viewer@slot.test", role: "viewer" });
+  const viewer = await world.login("viewer@slot.test", world.adminApi);
+  expect((await manager.get("/me")).body.role).toBe("manager");
+  const team = (await world.admin.get(TEAM)).body as { id: string; email: string }[];
+  const managerId = team.find((member) => member.email === "manager@slot.test")!.id;
+
+  for (const helper of [manager, viewer]) {
+    expect((await helper.get(TEAM)).status).toBe(403);
+    expect((await helper.post(TEAM, { email: "friend@slot.test", role: "manager" })).status).toBe(403);
+    expect((await helper.send("PATCH", `${TEAM}/${managerId}`, { role: "manager" })).status).toBe(403);
+    expect((await helper.send("DELETE", `${TEAM}/${managerId}`)).status).toBe(403);
+    expect((await helper.get("/platform/shops")).status).toBe(200);
+  }
+  const payment = () => ({ id: crypto.randomUUID(), months: 1, amountPaise: 49_900 });
+  const venue = { product: "turf", name: "Role Test", phone: "9876543210", ownerEmail: "roles@owner.test", trialDays: 14 };
+  expect((await viewer.post("/platform/shops", { ...venue, slug: "role-viewer" })).status).toBe(403);
+  expect((await viewer.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(403);
+  expect((await viewer.post(`/platform/shops/${b.id}/suspend`, { suspended: true })).status).toBe(403);
+  expect((await manager.post("/platform/shops", { ...venue, slug: "role-manager" })).status).toBe(201);
+  expect((await manager.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(200);
+
+  // Nobody can make a main admin from the app, and changes apply to people already signed in.
+  expect((await world.admin.post(TEAM, { email: "x@slot.test", role: "main" })).status).toBe(400);
+  expect((await world.admin.post(TEAM, { email: "admin@slot.test", role: "viewer" })).status).toBe(409);
+  await world.admin.send("PATCH", `${TEAM}/${managerId}`, { role: "viewer" });
+  expect((await manager.post(`/platform/shops/${b.id}/payments`, payment())).status).toBe(403);
+  await world.admin.send("DELETE", `${TEAM}/${managerId}`);
+  expect((await manager.get("/platform/shops")).status).toBe(403);
 });

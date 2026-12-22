@@ -3,15 +3,20 @@ import type { IconType } from "react-icons";
 import { can, type Permission } from "../shared/access.ts";
 import type { Account, AuthConfig, Me } from "../shared/types.ts";
 
-/** Everything that makes one product look and read differently from another. */
-export interface Brand {
+export interface SiteIdentity {
   name: string;
   tagline: string;
+  /** Says who may sign in here. */
+  signInHint: string;
+  icon: IconType;
+}
+
+/** Everything that makes one product look and read differently from another. */
+export interface Brand extends SiteIdentity {
   sport: string;
   place: { one: string; many: string; example: string };
   /** A place can be sold whole or as two halves. */
   canSplit: boolean;
-  icon: IconType;
 }
 
 export interface NavItem { path: string; label: string; icon: IconType; permission: Permission; Count?: ComponentType }

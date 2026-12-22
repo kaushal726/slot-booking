@@ -1,4 +1,4 @@
-// Builds one product: the web app into dist/, and its API into dist/_worker.js (Cloudflare Pages runs that file).
+// Builds one site: the web app into dist/, and its API into dist/_worker.js (Cloudflare Pages runs that file).
 import { execFileSync } from "node:child_process";
 import { build } from "esbuild";
 import { appDir } from "./apps.mjs";

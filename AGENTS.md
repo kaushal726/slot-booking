@@ -1,6 +1,6 @@
 # Rules for this repo
 
-Slot booking SaaS. Two products (badminton, turf), one codebase, one D1 database.
+Slot booking SaaS. Two products (badminton, turf) and an admin site that runs them, one codebase, one D1 database.
 
 ## Structure
 - `apps/<product>`: thin. Branding, colours, module list, Cloudflare config. Nothing else.
@@ -11,9 +11,10 @@ Slot booking SaaS. Two products (badminton, turf), one codebase, one D1 database
 
 ## Security
 - Everything after `requireUser` in `packages/core/server/app.ts` is closed by default. Give every new route an `allow(...)` permission.
+- The admin site has its own API (`createAdminApi`) and roles (`packages/core/shared/adminAccess.ts`). Every route there needs an `allowAdmin(...)` permission. Never add admin routes to a product.
 - Modules reach the database only through `TenantDb`. The shop id is always `?1`.
 - Public routes return free/not free, never who booked.
-- Secrets go in Cloudflare secrets or `.dev.vars`, never in `wrangler.toml` or code.
+- Secrets go in Cloudflare secrets, never in `wrangler.toml` or code.
 
 ## Data
 - Money is integer paise. Payments are append-only; corrections are reversal entries.

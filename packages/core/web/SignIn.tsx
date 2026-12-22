@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, Field, Notice } from "../../ui/src/index.tsx";
 import { api, messageOf, useAction } from "./api.ts";
-import { useBrand, useConfig } from "./context.tsx";
+import { useConfig, type SiteIdentity } from "./context.tsx";
 import { loadScript } from "./externalScript.ts";
 
 const GOOGLE_SCRIPT = "https://accounts.google.com/gsi/client";
@@ -11,8 +11,7 @@ interface GoogleId {
 }
 declare global { interface Window { google?: { accounts: { id: GoogleId } } } }
 
-export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
-  const brand = useBrand();
+export function SignIn({ site, onSignedIn }: { site: SiteIdentity; onSignedIn: () => Promise<void> }) {
   const { googleClientId, devLogin } = useConfig();
   const [error, setError] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -42,19 +41,19 @@ export function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   return (
     <main className="center">
       <div className="card card__body stack">
-        <div className="row"><span className="brandmark" aria-hidden><brand.icon /></span><h1>{brand.name}</h1></div>
-        <p className="muted">{brand.tagline}</p>
+        <div className="row"><span className="brandmark" aria-hidden><site.icon /></span><h1>{site.name}</h1></div>
+        <p className="muted">{site.tagline}</p>
         {error && <Notice tone="bad">{error}</Notice>}
         {googleClientId ? <div ref={button} style={{ minHeight: 44 }} /> : !devLogin && <Notice tone="warn">Sign-in isn't set up yet.</Notice>}
         {devLogin && (
           <form className="stack" onSubmit={devSignIn}>
             <Field label="Test sign-in" hint="Only on this computer, for emails ending in .test">
-              <input className="input" type="email" required value={email} placeholder="owner@demo.test" onChange={(event) => setEmail(event.target.value)} />
+              <input className="input" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
             </Field>
             <Button type="submit" look="primary" block busy={busy}>Sign in</Button>
           </form>
         )}
-        <p className="hint">For venue owners and staff. To book a slot, open the link your venue shared with you.</p>
+        <p className="hint">{site.signInHint}</p>
       </div>
     </main>
   );

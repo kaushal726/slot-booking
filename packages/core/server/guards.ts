@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { can, isUsable, subscriptionStatus, type Permission, type Role } from "../shared/access.ts";
-import { isPlatformAdmin, readSession } from "./auth.ts";
+import { readSession } from "./auth.ts";
 import type { AppEnv } from "./env.ts";
 import { ApiError, forbidden, MESSAGES } from "./http.ts";
 import { TenantDb } from "./tenantDb.ts";
@@ -10,11 +10,6 @@ export const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   const user = await readSession(c);
   if (!user) throw new ApiError(401, MESSAGES.signIn, "sign_in");
   c.set("user", user);
-  await next();
-});
-
-export const requirePlatformAdmin = createMiddleware<AppEnv>(async (c, next) => {
-  if (!isPlatformAdmin(c.env, c.get("user").email)) throw forbidden();
   await next();
 });
 

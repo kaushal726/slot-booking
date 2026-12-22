@@ -34,7 +34,7 @@ export function MorePage({ items }: { items: NavItem[] }) {
       <Card title="You">
         <div className="stack">
           <div><p className="strong">{me.user.name}</p><p className="muted small wrap-text">{me.user.email}</p></div>
-          {(me.shops.length > 1 || me.isPlatformAdmin) && <Link className="btn" to="/venues">Switch venue</Link>}
+          {me.shops.length > 1 && <Link className="btn" to="/venues">Switch venue</Link>}
           <Button onClick={() => void signOut()}><PiSignOutBold /> Sign out</Button>
         </div>
       </Card>

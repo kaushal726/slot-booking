@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { subscriptionStatus } from "../shared/access.ts";
-import type { Me, ShopSummary } from "../shared/types.ts";
-import { authRoutes, isPlatformAdmin } from "./auth.ts";
+import type { AdminMe, Me, ProductInfo, ShopSummary } from "../shared/types.ts";
+import { requireAdmin } from "./adminAccess.ts";
+import { adminTeamRoutes } from "./adminTeamRoutes.ts";
+import { authRoutes } from "./auth.ts";
 import type { AppEnv, Env } from "./env.ts";
-import { requireActivePlan, requireModule, requirePlatformAdmin, requireShop, requireUser } from "./guards.ts";
+import { requireActivePlan, requireModule, requireShop, requireUser } from "./guards.ts";
 import { ApiError, forbidden, MESSAGES, notFound } from "./http.ts";
 import type { ServerModule } from "./module.ts";
 import { platformRoutes } from "./platformRoutes.ts";
@@ -19,8 +21,8 @@ export interface ProductConfig {
   modules: ServerModule[];
 }
 
-/** Order matters: everything after `requireUser` is closed unless a check lets it through. */
-export function createApi({ product, modules }: ProductConfig) {
+/** What every API here starts with: CSRF and size checks, safe errors, sign-in. */
+function baseApi() {
   const api = new Hono<AppEnv>().basePath("/api");
 
   api.use("*", async (c, next) => {
@@ -34,8 +36,23 @@ export function createApi({ product, modules }: ProductConfig) {
   });
   api.use("*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: () => { throw new ApiError(413, MESSAGES.badInput, "bad_input"); } }));
 
-  // Public
+  api.notFound(() => { throw notFound(); });
+  api.onError((error, c) => {
+    c.header("Cache-Control", "no-store");
+    if (error instanceof ApiError) return c.json({ error: error.message, code: error.code, field: error.field }, error.status);
+    // Details go to the server log only.
+    console.error("Unhandled API error", error);
+    return c.json({ error: MESSAGES.server, code: "server" }, 500);
+  });
   api.route("/auth", authRoutes);
+  return api;
+}
+
+/** A product's API. Order matters: everything after `requireUser` is closed unless a check lets it through. */
+export function createApi({ product, modules }: ProductConfig) {
+  const api = baseApi();
+
+  // Public
   for (const module of modules) if (module.publicRoutes) api.route(`/public/${module.name}`, module.publicRoutes(product));
 
   // Signed in
@@ -47,10 +64,8 @@ export function createApi({ product, modules }: ProductConfig) {
        JOIN shops s ON s.id = m.shop_id JOIN subscriptions sub ON sub.shop_id = s.id WHERE m.user_id = ?1 AND s.product = ?2 ORDER BY s.name`,
     ).bind(user.id, product).all<Omit<ShopSummary, "status"> & { paidUntil: number; suspendedAt: number | null }>();
     const shops = results.map(({ paidUntil, suspendedAt, ...shop }) => ({ ...shop, status: subscriptionStatus(paidUntil, suspendedAt, Date.now()) }));
-    return c.json<Me>({ user: { name: user.name, email: user.email }, shops, isPlatformAdmin: isPlatformAdmin(c.env, user.email) });
+    return c.json<Me>({ user: { name: user.name, email: user.email }, shops });
   });
-  api.use("/platform/*", requirePlatformAdmin);
-  api.route("/platform", platformRoutes(product, modules));
 
   // Member of the shop
   api.use("/shops/:shopId/*", requireShop(product));
@@ -63,15 +78,26 @@ export function createApi({ product, modules }: ProductConfig) {
     api.use(`/shops/:shopId/${module.name}/*`, requireModule(module.name));
     api.route(`/shops/:shopId/${module.name}`, module.routes);
   }
+  return api;
+}
 
-  api.notFound(() => { throw notFound(); });
-  api.onError((error, c) => {
-    c.header("Cache-Control", "no-store");
-    if (error instanceof ApiError) return c.json({ error: error.message, code: error.code, field: error.field }, error.status);
-    // Details go to the server log only.
-    console.error("Unhandled API error", error);
-    return c.json({ error: MESSAGES.server, code: "server" }, 500);
+export interface AdminConfig {
+  products: ProductInfo[];
+  /** Used to set up a new venue in any of the products. */
+  modules: ServerModule[];
+}
+
+/** The admin site's API. It runs apart from the products, so their public sites have no admin routes at all. */
+export function createAdminApi({ products, modules }: AdminConfig) {
+  const api = baseApi();
+  api.use("*", requireUser);
+  api.use("*", requireAdmin);
+  api.get("/me", (c) => {
+    const { name, email } = c.get("user");
+    return c.json<AdminMe>({ user: { name, email }, role: c.get("adminRole") });
   });
+  api.route("/platform/team", adminTeamRoutes);
+  api.route("/platform", platformRoutes(products, modules));
   return api;
 }
 
@@ -97,8 +123,7 @@ export const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
 };
 
-export function createWorker(config: ProductConfig): ExportedHandler<Env> {
-  const api = createApi(config);
+export function createWorker(api: ReturnType<typeof baseApi>): ExportedHandler<Env> {
   return {
     async fetch(request, env, ctx) {
       const url = new URL(request.url);

@@ -1,15 +1,14 @@
-import { StrictMode, useCallback, useEffect, useState, type ReactNode } from "react";
+import { StrictMode, useEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, NavLink, Outlet, Route, Routes, useParams } from "react-router";
 import { PiClockCounterClockwiseBold, PiCreditCardBold, PiDotsThreeCircleBold, PiSignOutBold, PiStorefrontDuotone, PiUsersThreeBold } from "react-icons/pi";
 import { Button, Card, EmptyState, ErrorCard, LoadingCard, PageTitle, ToastProvider } from "../../ui/src/index.tsx";
 import { isUsable, type Permission } from "../shared/access.ts";
-import type { Account, AuthConfig, Me } from "../shared/types.ts";
-import { api, ApiFailure, messageOf, PLAN_ENDED, SESSION_ENDED, useApi } from "./api.ts";
-import { BrandContext, ConfigContext, SessionContext, ShopContext, shopValue, useBrand, useSession, useShop, type Brand, type NavItem, type WebModule } from "./context.tsx";
+import type { Account, Me } from "../shared/types.ts";
+import { PLAN_ENDED, useApi } from "./api.ts";
+import { BrandContext, SessionContext, ShopContext, shopValue, useBrand, useSession, useShop, type Brand, type NavItem, type WebModule } from "./context.tsx";
 import { ActivityPage, MorePage, PlanPage, StatusBadge, TeamPage } from "./pages.tsx";
-import { PlatformPage } from "./PlatformPage.tsx";
-import { SignIn } from "./SignIn.tsx";
+import { Centered, RequireSession, WithConfig } from "./session.tsx";
 
 const CORE_NAV: NavItem[] = [
   { path: "team", label: "Team", icon: PiUsersThreeBold, permission: "members.manage" },
@@ -17,32 +16,8 @@ const CORE_NAV: NavItem[] = [
   { path: "plan", label: "Plan and data", icon: PiCreditCardBold, permission: "shop.view" },
 ];
 
-const Centered = ({ children }: { children: ReactNode }) => <main className="center">{children}</main>;
-
-function RequireSession({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ me: Me | null; error: string | null; ready: boolean }>({ me: null, error: null, ready: false });
-  const load = useCallback(async () => {
-    try {
-      setState({ me: await api<Me>("/me"), error: null, ready: true });
-    } catch (error) {
-      const signedOut = error instanceof ApiFailure && error.status === 401;
-      setState({ me: null, error: signedOut ? null : messageOf(error), ready: true });
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-    const ended = () => setState({ me: null, error: null, ready: true });
-    window.addEventListener(SESSION_ENDED, ended);
-    return () => window.removeEventListener(SESSION_ENDED, ended);
-  }, [load]);
-  const signOut = useCallback(async () => {
-    await api("/auth/logout", "POST").catch(() => undefined);
-    setState({ me: null, error: null, ready: true });
-  }, []);
-  if (!state.ready) return <Centered><LoadingCard /></Centered>;
-  if (state.error) return <Centered><ErrorCard message={state.error} onRetry={load} /></Centered>;
-  if (!state.me) return <SignIn onSignedIn={load} />;
-  return <SessionContext value={{ me: state.me, signOut }}>{children}</SessionContext>;
+function Session({ children }: { children: ReactNode }) {
+  return <RequireSession<Me> site={useBrand()}>{(me, signOut) => <SessionContext value={{ me, signOut }}>{children}</SessionContext>}</RequireSession>;
 }
 
 function TopBar({ title }: { title: string }) {
@@ -52,7 +27,7 @@ function TopBar({ title }: { title: string }) {
     <header className="topbar">
       <Link to="/" className="brandmark" aria-label="Home"><brand.icon aria-hidden /></Link>
       <p className="grow strong wrap-text">{title}</p>
-      {(me.shops.length > 1 || me.isPlatformAdmin) && <Link className="btn" to="/venues">Venues</Link>}
+      {me.shops.length > 1 && <Link className="btn" to="/venues">Venues</Link>}
       <button type="button" className="btn btn--icon tab--wide" aria-label="Sign out" title="Sign out" onClick={() => void signOut()}><PiSignOutBold /></button>
     </header>
   );
@@ -61,7 +36,6 @@ function TopBar({ title }: { title: string }) {
 function Home() {
   const { me } = useSession();
   const only = me.shops[0];
-  if (me.isPlatformAdmin && me.shops.length === 0) return <Navigate to="/platform" replace />;
   if (only && me.shops.length === 1) return <Navigate to={`/s/${only.id}`} replace />;
   return <Navigate to="/venues" replace />;
 }
@@ -72,7 +46,7 @@ function Venues() {
   const { me, signOut } = useSession();
   return (
     <div className="page">
-      <PageTitle title="Your venues">{me.isPlatformAdmin && <Link className="btn btn--primary" to="/platform">Manage all</Link>}</PageTitle>
+      <PageTitle title="Your venues" />
       {me.shops.length === 0 ? (
         <Card><EmptyState icon={<PiStorefrontDuotone />} title="No venue on this account" text={`You're signed in as ${me.user.email}. Ask the owner to add this Gmail, or sign in with another one.`}><Button onClick={() => void signOut()}>Use another account</Button></EmptyState></Card>
       ) : (
@@ -80,10 +54,6 @@ function Venues() {
       )}
     </div>
   );
-}
-
-function PlatformGate() {
-  return useSession().me.isPlatformAdmin ? <PlatformPage /> : <Navigate to="/" replace />;
 }
 
 function NavTab({ item, className = "" }: { item: NavItem; className?: string }) {
@@ -132,24 +102,15 @@ function More({ module }: { module: WebModule }) {
 }
 
 function App({ module }: { module: WebModule }) {
-  const [config, setConfig] = useState<AuthConfig | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    setError(null);
-    api<AuthConfig>("/auth/config").then(setConfig, (failure) => setError(messageOf(failure)));
-  }, []);
-  useEffect(load, [load]);
-  if (!config) return <Centered>{error ? <ErrorCard message={error} onRetry={load} /> : <LoadingCard />}</Centered>;
   const first = module.tabs[0];
   return (
-    <ConfigContext value={config}>
+    <WithConfig>
       <Routes>
         {module.publicRoutes.map((route) => <Route key={route.path} path={route.path} element={route.element} />)}
-        <Route element={<RequireSession><Outlet /></RequireSession>}>
+        <Route element={<Session><Outlet /></Session>}>
           <Route index element={<Home />} />
           <Route element={<Plain />}>
             <Route path="venues" element={<Venues />} />
-            <Route path="platform" element={<PlatformGate />} />
           </Route>
           <Route path="s/:shopId" element={<ShopShell module={module} />}>
             {first && <Route index element={<Navigate to={first.path} replace />} />}
@@ -162,7 +123,7 @@ function App({ module }: { module: WebModule }) {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </ConfigContext>
+    </WithConfig>
   );
 }
 

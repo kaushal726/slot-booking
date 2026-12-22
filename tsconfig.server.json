@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023"], "types": ["@cloudflare/workers-types", "node"] },
-  "include": ["apps/*/worker.ts", "packages/*/server", "packages/*/shared", "modules/*/server", "modules/*/shared", "tests", "vitest.config.ts", "vite.shared.ts", "apps/*/vite.config.ts"]
+  "include": ["apps/*/worker.ts", "packages/*/server", "packages/*/shared", "modules/*/server", "modules/*/shared", "tests", "scripts/local", "vitest.config.ts", "vite.shared.ts", "apps/*/vite.config.ts"]
 }

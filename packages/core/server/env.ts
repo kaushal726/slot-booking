@@ -1,3 +1,4 @@
+import type { AdminRole } from "../shared/adminAccess.ts";
 import type { Role } from "../shared/access.ts";
 import type { TenantDb } from "./tenantDb.ts";
 
@@ -10,7 +11,7 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** Secret. */
   TURNSTILE_SECRET?: string;
-  /** Secret: comma-separated Google emails of the people who run this SaaS. */
+  /** Secret, admin site only: comma-separated Google emails of the main admins. */
   PLATFORM_ADMIN_EMAILS?: string;
   /** "1" only in .dev.vars. Ignored unless the host is this computer. */
   DEV_AUTH?: string;
@@ -32,5 +33,5 @@ export interface ShopContext {
 
 export interface AppEnv {
   Bindings: Env;
-  Variables: { user: SessionUser; shop: ShopContext; tenant: TenantDb };
+  Variables: { user: SessionUser; shop: ShopContext; adminRole: AdminRole; tenant: TenantDb };
 }

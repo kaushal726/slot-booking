@@ -1,7 +1,12 @@
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-export const APPS = { badminton: { apiPort: 8801 }, turf: { apiPort: 8802 } };
+/** `takesRequests`: strangers can send something there, so it needs the bot check. */
+export const APPS = {
+  badminton: { port: 5301, takesRequests: true },
+  turf: { port: 5302, takesRequests: true },
+  admin: { port: 5303, takesRequests: false },
+};
 
 export function appDir(name) {
   if (!Object.hasOwn(APPS, name ?? "")) {
@@ -10,6 +15,3 @@ export function appDir(name) {
   }
   return `${ROOT}apps/${name}`;
 }
-
-/** Each product keeps its own local database, because two local servers can't share one file. On Cloudflare they share one. */
-export const localState = (name) => `${ROOT}.wrangler/state-${name}`;

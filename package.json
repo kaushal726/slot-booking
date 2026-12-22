@@ -9,17 +9,17 @@
     "packages/*"
   ],
   "scripts": {
-    "dev:badminton": "node scripts/dev.mjs badminton",
-    "dev:turf": "node scripts/dev.mjs turf",
+    "dev": "node scripts/dev.mjs",
     "db:remote": "node scripts/migrate.mjs",
     "seed:local": "node scripts/seed-local.mjs",
     "typecheck": "tsc -p tsconfig.web.json && tsc -p tsconfig.server.json",
     "lint": "node scripts/check-boundaries.mjs",
     "test": "vitest run",
-    "build": "node scripts/build.mjs badminton && node scripts/build.mjs turf",
+    "build": "node scripts/build.mjs badminton && node scripts/build.mjs turf && node scripts/build.mjs admin",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "deploy:badminton": "node scripts/deploy.mjs badminton",
-    "deploy:turf": "node scripts/deploy.mjs turf"
+    "deploy:turf": "node scripts/deploy.mjs turf",
+    "deploy:admin": "node scripts/deploy.mjs admin"
   },
   "engines": {
     "node": ">=22"

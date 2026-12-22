@@ -1,3 +1,0 @@
-# Copy to .dev.vars (never committed). Test sign-in works only on localhost, only for emails ending in .test
-DEV_AUTH="1"
-PLATFORM_ADMIN_EMAILS="admin@demo.test"

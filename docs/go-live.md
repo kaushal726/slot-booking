@@ -1,17 +1,20 @@
 # Go live
 
-The D1 database `slot-booking` already exists. Do these once per product (`badminton`, `turf`).
+Three sites share the D1 database `slot-booking`: `badminton`, `turf` and `admin`.
 
-1. **Cloudflare Pages project**, from `apps/<product>`:
-   `npx wrangler pages project create <product>-slots --production-branch main`
-   The address will be `https://<product>-slots.pages.dev` if the name is free. Put it in `PUBLIC_URL` in `wrangler.toml`, with no slash at the end.
-2. **Google sign-in**: in Google Cloud Console, create an OAuth client of type *Web application*. Add the public address under *Authorised JavaScript origins*. Copy only the **Client ID** into `GOOGLE_CLIENT_ID`. The client secret is not used; don't put it anywhere. One client can serve both products if both addresses are added.
-3. **Bot check**: in Cloudflare > Turnstile, add a widget for the address. The site key goes in `TURNSTILE_SITE_KEY`.
-4. **Secrets**, from `apps/<product>`. Each command asks for the value, so it never lands in a file:
-   - `npx wrangler pages secret put TURNSTILE_SECRET`
-   - `npx wrangler pages secret put PLATFORM_ADMIN_EMAILS` (your Gmail; separate several with commas)
-5. Merge to `main`, then from the repo root: `npm run deploy:badminton` and `npm run deploy:turf`. The script refuses if a step above is missing or a check fails.
-6. Sign in with the admin Gmail, add a venue, and give the owner the site address.
+1. **Cloudflare Pages projects**: done, and set as `PUBLIC_URL` in each `wrangler.toml`:
+   - `https://badminton-slots.pages.dev`
+   - `https://turf-slots.pages.dev`
+   - `https://slots-admin-2kz.pages.dev` (`slots-admin.pages.dev` belongs to someone else, never sign in there)
+
+   If a product's address changes, also update `apps/admin/products.ts`.
+2. **Google sign-in**: in Google Cloud Console, create an OAuth client of type *Web application*. Add all three addresses under *Authorised JavaScript origins*. Copy only the **Client ID** into `GOOGLE_CLIENT_ID` in each `wrangler.toml`. The client secret is not used; don't put it anywhere.
+3. **Bot check** (badminton and turf): in Cloudflare > Turnstile, add a widget for the two addresses. The site key goes in `TURNSTILE_SITE_KEY`.
+4. **Secrets.** Each command asks for the value, so it never lands in a file:
+   - from `apps/badminton` and `apps/turf`: `npx wrangler pages secret put TURNSTILE_SECRET`
+   - from `apps/admin`: `npx wrangler pages secret put PLATFORM_ADMIN_EMAILS` (the main admin's Gmail)
+5. Merge to `main`, then from the repo root: `npm run db:remote`, then `npm run deploy:badminton`, `npm run deploy:turf` and `npm run deploy:admin`. A deploy refuses if a step above is missing or a check fails.
+6. Sign in on the admin site. Tap **New venue**, pick the type, then send the owner their sign-in steps on WhatsApp. Add helpers under **Team**.
 
 When a later change adds a migration, run `npm run db:remote` before deploying.
 

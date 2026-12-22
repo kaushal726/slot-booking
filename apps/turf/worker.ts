@@ -1,4 +1,4 @@
 import { bookingModule } from "../../modules/booking/server/index.ts";
-import { createWorker } from "../../packages/core/server/app.ts";
+import { createApi, createWorker } from "../../packages/core/server/app.ts";
 
-export default createWorker({ product: "turf", modules: [bookingModule] });
+export default createWorker(createApi({ product: "turf", modules: [bookingModule] }));

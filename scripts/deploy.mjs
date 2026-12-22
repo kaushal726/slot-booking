@@ -1,7 +1,7 @@
-// Deploys one product to Cloudflare Pages. Refuses unless on a clean main branch with safe settings.
+// Deploys one site to Cloudflare Pages. Refuses unless on a clean main branch with safe settings.
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { appDir, ROOT } from "./apps.mjs";
+import { APPS, appDir, ROOT } from "./apps.mjs";
 
 const name = process.argv[2];
 const dir = appDir(name);
@@ -11,10 +11,10 @@ const value = (key) => config.match(new RegExp(`^${key} = "(.*)"$`, "m"))?.[1] ?
 const problems = [
   git("branch", "--show-current") !== "main" && "Switch to the main branch first.",
   git("status", "--porcelain") !== "" && "Commit your changes first.",
-  /DEV_AUTH/.test(config) && "Remove DEV_AUTH from wrangler.toml. It belongs in .dev.vars only.",
+  /DEV_AUTH/.test(config) && "Remove DEV_AUTH from wrangler.toml. It is for scripts/local only.",
   !value("PUBLIC_URL").startsWith("https://") && "Set PUBLIC_URL in wrangler.toml.",
   !value("GOOGLE_CLIENT_ID") && "Set GOOGLE_CLIENT_ID in wrangler.toml.",
-  !value("TURNSTILE_SITE_KEY") && "Set TURNSTILE_SITE_KEY in wrangler.toml (the bot check on public requests).",
+  APPS[name].takesRequests && !value("TURNSTILE_SITE_KEY") && "Set TURNSTILE_SITE_KEY in wrangler.toml (the bot check on public requests).",
 ].filter(Boolean);
 if (problems.length) {
   console.error(problems.map((problem) => `- ${problem}`).join("\n"));

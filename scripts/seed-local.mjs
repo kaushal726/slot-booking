@@ -1,4 +1,4 @@
-// Fills the local database with a demo venue for each running product. Talks only to localhost.
+// Fills the local database with a demo venue for each product, through the admin site. Talks only to localhost.
 import { APPS } from "./apps.mjs";
 
 const TZ = "Asia/Kolkata";
@@ -16,9 +16,9 @@ const VENUES = {
 const PEOPLE = [["Aarav Mehta", "9812300001"], ["Priya Nair", "9812300002"], ["Rohan Gupta", "9812300003"], ["Sneha Iyer", "9812300004"], ["Kabir Singh", "9812300005"], ["Office League FC", "9812300006"]];
 
 async function seed(product) {
-  const origin = `http://localhost:${APPS[product].apiPort}`;
+  const origin = `http://localhost:${APPS[product].port}`;
   const venue = VENUES[product];
-  const session = async (email) => {
+  const session = async (email, origin) => {
     const call = async (method, path, body, cookie) => {
       const response = await fetch(`${origin}/api${path}`, { method, headers: { Origin: origin, "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, ...(method === "GET" ? {} : { body: JSON.stringify(body) }) });
       const data = await response.json();
@@ -29,10 +29,10 @@ async function seed(product) {
     const cookie = response.headers.get("set-cookie").split(";")[0];
     return async (method, path, body) => (await call(method, path, body, cookie)).data;
   };
-  const admin = await session("admin@demo.test");
-  if ((await admin("GET", "/platform/shops")).some((shop) => shop.slug === venue.slug)) return console.log(`${product}: already filled`);
-  const { id } = await admin("POST", "/platform/shops", { name: venue.name, slug: venue.slug, phone: "9876543210", ownerEmail: "owner@demo.test", trialDays: 30 });
-  const owner = await session("owner@demo.test");
+  const admin = await session("admin@demo.test", `http://localhost:${APPS.admin.port}`);
+  if ((await admin("GET", "/platform/shops")).some((shop) => shop.product === product && shop.slug === venue.slug)) return console.log(`${product}: already filled`);
+  const { id } = await admin("POST", "/platform/shops", { product, name: venue.name, slug: venue.slug, phone: "9876543210", ownerEmail: "owner@demo.test", trialDays: 30 });
+  const owner = await session("owner@demo.test", origin);
   const shop = `/shops/${id}`;
   await owner("PUT", `${shop}/profile`, { name: venue.name, phone: "9876543210", address: "Sector 21, near the metro station", about: "Free parking. Please bring non-marking shoes." });
   for (const court of venue.courts) await owner("POST", `${shop}/booking/resources`, court);
@@ -50,7 +50,8 @@ async function seed(product) {
   await owner("POST", `${shop}/booking/blocks`, { id: crypto.randomUUID(), resourceId: resources[0].id, date: date(0), start: minutes(13), end: minutes(15), note: "Cleaning" });
   const response = await fetch(`${origin}/api/public/booking/venues/${venue.slug}/requests`, { method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify({ resourceId: resources[1].id, date: date(1), start: minutes(20), end: minutes(21), name: "Ishaan Rao", phone: "9812300009" }) });
   if (!response.ok) throw new Error(`Request: ${response.status}`);
-  console.log(`${product}: ready at /v/${venue.slug}. Sign in as owner@demo.test, staff@demo.test or admin@demo.test`);
+  console.log(`${product}: ready at ${origin}/v/${venue.slug}`);
 }
 
-for (const product of Object.keys(APPS)) await seed(product).catch((error) => { console.error(error.message); process.exitCode = 1; });
+for (const product of Object.keys(VENUES)) await seed(product).catch((error) => { console.error(error.message); process.exitCode = 1; });
+console.log(`Test sign-ins: owner@demo.test and staff@demo.test on a product site, admin@demo.test on http://localhost:${APPS.admin.port}`);

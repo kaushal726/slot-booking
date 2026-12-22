@@ -1,0 +1,15 @@
+# Cloudflare Pages project for the admin site, which runs every product. Only public values belong here.
+# Secret, set once with `npx wrangler pages secret put NAME`: PLATFORM_ADMIN_EMAILS
+name = "slots-admin"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "slot-booking"
+database_id = "d758dbe3-1782-4da9-bb76-b6583ca15090"
+migrations_dir = "../../packages/db/migrations"
+
+[vars]
+PUBLIC_URL = "https://slots-admin-2kz.pages.dev"
+GOOGLE_CLIENT_ID = ""

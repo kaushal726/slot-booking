@@ -6,23 +6,20 @@ Booking software for badminton courts and turfs. Owners manage bookings and paym
 |---|---|---|
 | Badminton Slots | http://localhost:5301 | `apps/badminton` |
 | Turf Slots | http://localhost:5302 | `apps/turf` |
+| Slots Admin (runs both) | http://localhost:5303 | `apps/admin` |
 
 ## Run it
 
 ```bash
 npm install
-cp apps/badminton/.dev.vars.example apps/badminton/.dev.vars
-cp apps/turf/.dev.vars.example apps/turf/.dev.vars
-npm run dev:badminton   # and in another terminal: npm run dev:turf
-npm run seed:local      # demo data, while both are running
+npm run dev          # all three sites
+npm run seed:local   # demo data, in another terminal while they run
 ```
 
-Local test sign-ins: `owner@demo.test`, `staff@demo.test`, `admin@demo.test` (runs the SaaS). They work only on localhost.
+Local test sign-ins: `owner@demo.test` and `staff@demo.test` on a product site, `admin@demo.test` on the admin site. They work only on localhost.
 Demo player links: http://localhost:5301/v/smash-arena and http://localhost:5302/v/green-park
 
-API changes need a restart of `npm run dev:...`; screens reload by themselves.
-
-`npm run check` runs lint, types, tests and both builds.
+`npm run check` runs lint, types, tests and all builds.
 
 ## Go live
 
